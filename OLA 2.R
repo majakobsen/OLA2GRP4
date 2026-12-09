@@ -362,6 +362,13 @@ DIFTI_kvt$DI_FTI <- (
     DIFTI_kvt$forbrugsgoder_frem
 ) / 4
 
+#
+
+forventninger_kvt[
+  forventninger_kvt$Tidsinterval == "2026K3",
+  c("Tidsinterval", spoergsmaal[c(2, 4, 6, 7, 3, 5)])
+]
+
 # --------------------------------------------------
 # SAMMENKOBLING OG SIMPLE REGRESSIONER
 # --------------------------------------------------
@@ -390,7 +397,7 @@ model_DI <- lm(Realvaekst ~ DI_FTI, data = forbrug_DI)
 model_DST <- lm(Realvaekst ~ DST_FTI, data = forbrug_DST)
 model_X1450 <- lm(Realvaekst ~ X1450, data = forbrug_X1450)
 print(summary(model_DST))
-
+print(summary(model_X1450))
 # --------------------------------------------------
 # MULTIPLE REGRESSIONER
 # --------------------------------------------------
@@ -681,7 +688,7 @@ forudsig_DI_2026K4
 forudsig_DST_2026K4
 forudsig_X1450_2026K4
 
-###GRAF
+  ###GRAF
 
 #samler de to forudsigelser i et lille datasæt
 prognose_2026K4 <- data.frame(
@@ -808,6 +815,32 @@ ggplot(
     )
   )
 
+#Opgave 2.4
+#Helårsprognoser
+
+hent_forbrug <- function(kvartaler) {
+  privatforbrug$Privatforbrug[
+    match(kvartaler, privatforbrug$Tidsinterval)
+  ]
+}
+
+helårsprognose <- function(k4_vaekst) {
+  forbrug_2025 <- sum(hent_forbrug(paste0("2025K", 1:4)))
+  forbrug_2026_k1_k3 <- sum(hent_forbrug(paste0("2026K", 1:3)))
+  
+  # Anslå 2026K4 ud fra modellens K4-vækst
+  forbrug_2026_k4 <- hent_forbrug("2025K4") *
+    (1 + as.numeric(k4_vaekst) / 100)
+  
+  ((forbrug_2026_k1_k3 + forbrug_2026_k4) / forbrug_2025 - 1) * 100
+}
+
+c(
+  DI = helårsprognose(forudsig_DI_2026K4),
+  DST = helårsprognose(forudsig_DST_2026K4),
+  X1450 = helårsprognose(forudsig_X1450_2026K4)
+)
+
 #----- ----------------------------------------------
 # OPGAVE 3.1 – MODELLERNES FORUDSIGELSER
 # --------------------------------------------------
@@ -856,9 +889,9 @@ SamletResultat <- resultater_DI |>
 UdvalgteResultater <- SamletResultat |>
   filter(
     Tidsinterval %in% c(
-      "2000K1", "2000K2",
-      "2018K1", "2018K2",
-      "2026K1", "2026K2"
+      "2000K1", "2000K3",
+      "2018K1", "2018K3",
+      "2026K1", "2026K3"
     )
   ) |>
   transmute(
@@ -1120,7 +1153,7 @@ ggplot(
     linetype = "dashed",
     colour = "#666666"
   ) +
-  facet_wrap(~ Model, ncol = 2) +
+  facet_wrap(~ Model, ncol = 3) +
   labs(
     title = "Residualer for DI-, DST- og X1450-modellerne",
     subtitle = "Hvert punkt repræsenterer ét kvartal",
@@ -1227,7 +1260,7 @@ forbrugertillid <- data.frame(
 # Vælg perioden og sortér månederne
 forbrugertillid <- forbrugertillid[
   forbrugertillid$tid >= "1996M01" &
-    forbrugertillid$tid <= "2026M09",
+    forbrugertillid$tid <= "2026M11",
 ]
 
 forbrugertillid <- forbrugertillid[
@@ -1288,7 +1321,7 @@ spg <- data.frame(
 # Vælg perioden og sortér månederne
 spg <- spg[
   spg$tid >= "2000M01" &
-    spg$tid <= "2026M09",
+    spg$tid <= "2026M11",
 ]
 
 spg <- spg[order(spg$tid), ]

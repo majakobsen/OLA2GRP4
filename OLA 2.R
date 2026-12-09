@@ -1920,7 +1920,7 @@ forbrug <- get_eurostat_data(
     s_adj = "SCA"
   ),
   select_freq = "Q",
-  date_filter = "1999-01-01:2026-06-30",
+  date_filter = "1999-01-01:2026-11-30",
   name = FALSE,
   stringsAsFactors = FALSE
 )
@@ -1944,7 +1944,7 @@ realvaekst <- forbrug_komplet |>
   mutate(
     realvaekst_pct = 100 * (values / lag(values, 4) - 1)
   ) |>
-  filter(time >= "2000-Q1", time <= "2026-Q2")
+  filter(time >= "2000-Q1", time <= "2026-Q3")
 
 # 4. Vis resultatet med én kolonne pr. land
 realvaekst_tabel <- realvaekst |>
@@ -1994,7 +1994,7 @@ print(gennemsnit_pr_land)
 #--------------
 
 corona_sammenligning <- realvaekst |>
-  filter(time >= "2000-Q1", time <= "2026-Q2") |>
+  filter(time >= "2000-Q1", time <= "2026-Q3") |>
   mutate(
     corona = time >= "2020-Q1" & time <= "2022-Q4"
   ) |>
@@ -2024,7 +2024,7 @@ print(corona_tabel)
 #--------------
 
 effekt_corona <- realvaekst |>
-  filter(time >= "2020-Q1", time <= "2026-Q2") |>
+  filter(time >= "2020-Q1", time <= "2026-Q3") |>
   group_by(geo) |>
   summarise(
     gennemsnit_pct = mean(realvaekst_pct),

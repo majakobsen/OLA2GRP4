@@ -1,0 +1,157 @@
+#OLA 2
+
+#Opgave 1
+
+####################################################
+#Opgave 1.1 - Hent By-Indbygger data fra dkstat
+####################################################
+library(dkstat)
+
+BY_meta <- dst_meta(
+  table = "BY3", 
+  lang = "da")
+
+BY_meta_filters <- list(
+  BYER = "*",
+  FOLKARTAET = "Folketal",
+  Tid = "2026"
+) 
+
+#RENS DATA
+BYdata <- dst_get_data(
+  table = "BY3", 
+  query = BY_meta_filters, 
+  lang = "da"
+)
+
+BYdataT <- BYdata[!grepl("Uden fast bopæl", BYdata$BYER), ]
+
+View(BYdataT)
+
+#FJERNEDE DATA 
+BYdataMU <- BYdata[grepl("Uden fast bopæl", BYdata$BYER), ]
+
+BYdata0 <- BYdata[(BYdata$value == 0),]
+
+View(BYdataMU)
+View(BYdata0)
+
+####################################################
+#Opgave 1.2
+####################################################
+library(dplyr)
+
+#OPRET KATEGORIVARIABEL
+BYdataKat <-
+  mutate(BYdataT, bykategori = case_when(
+      value >= 250000 ~ "Storby",
+      value >= 20000  ~ "Større by",
+      value >= 5000   ~ "Mellemstor by",
+      value > 200   ~ "Mindre by",
+      value <= 200    ~ "Landsby / landdistrikt"
+    )
+  )
+
+####################################################
+#Opgave 1.3
+####################################################
+library(dplyr)
+
+#HENT BOLIGDATA OLA 1
+newhomes <- read.csv("https://gist.githubusercontent.com/ayki1000/03cdebe8d2d50a16ef6c2fcd4802c6fd/raw/a2f8319a3277cfb822af5eb0962b8e486818866d/boligsiden.csv")
+
+# Fjern rækker med NA
+newhomesny <- newhomes[complete.cases(newhomes), ]
+
+# RENS Lav kolonner med tal om til numeriske værdier
+newhomesny$pris <- as.numeric(gsub("[^0-9]", "", newhomesny$pris))
+newhomesny$størrelse <- as.numeric(gsub("[^0-9]", "", newhomesny$størrelse))
+newhomesny$kvmpris <- as.numeric(gsub("[^0-9]", "", newhomesny$kvmpris))
+newhomesny$mdudg <- as.numeric(gsub("[^0-9]", "", newhomesny$mdudg))
+newhomesny$grund <- as.numeric(gsub("[^0-9]", "", newhomesny$grund))
+newhomesny$liggetid <- as.numeric(gsub("[^0-9]", "", newhomesny$liggetid))
+
+#Gør klar til merge
+names(BYdataKat)[names(BYdataKat) == "BYER"] <- "by"
+
+names(BYdataKat)[names(BYdataKat) == "value"] <- "Indbyggertal"
+
+BYdataKat$by <- sub("^[0-9 -]+", "", BYdataKat$by)
+
+BYdataKat$by <- sub("\\(.*", "", BYdataKat$by)
+
+BYdataKat$by <- tolower(BYdataKat$by)
+newhomesny$by <- tolower(newhomesny$by)
+
+BYdataKat$by <- trimws(BYdataKat$by)
+
+# Skriv æ, ø, å som boligdata gør
+BYdataKat$by <- gsub("æ", "ae", BYdataKat$by)
+BYdataKat$by <- gsub("ø", "oe", BYdataKat$by)
+BYdataKat$by <- gsub("å", "aa", BYdataKat$by)
+
+# Kombiner dobbelt byer til en
+BYdataSamlet <- aggregate(
+  Indbyggertal ~ by,
+  data = BYdataKat,
+  FUN = sum
+)
+
+BYdataSamlet$bykategori <- case_when(
+  BYdataSamlet$Indbyggertal >= 250000 ~ "Storby",
+  BYdataSamlet$Indbyggertal >= 20000  ~ "Større by",
+  BYdataSamlet$Indbyggertal >= 5000   ~ "Mellemstor by",
+  BYdataSamlet$Indbyggertal > 200     ~ "Mindre by",
+  BYdataSamlet$Indbyggertal <= 200    ~ "Landsby / landdistrikt"
+)
+
+#Tjek for dupletter
+sum(duplicated(BYdataSamlet$by))
+
+#MERGE
+samlet <- merge(BYdataSamlet, newhomesny,by = "by")
+
+View(samlet)
+
+mangler <- newhomesny[!newhomesny$by %in% BYdataSamlet$by, ]
+table(mangler$by)
+
+####################################################
+#Opgave 1.4
+####################################################
+library(ggplot2)
+
+# Behold kun relevante kol
+boligoversigt <- samlet |> 
+  select(by, pris, kvmpris, bykategori)
+
+View(boligoversigt)
+
+#GNS
+plotdata <- boligoversigt |> 
+  group_by(bykategori) |> 
+  summarise(gennemsnit_kvmpris = mean(kvmpris))
+
+plotdatamed <- boligoversigt |> 
+  group_by(bykategori) |> 
+  summarise(gennemsnit_kvmpris = median(kvmpris))
+
+plotdata$bykategori <- factor(plotdata$bykategori,
+                              levels = c("Landsby / landdistrikt", "Mindre by", "Mellemstor by", "Større by", "Storby"))
+
+#SØJLEDIAGRAM
+ggplot(plotdata, aes(bykategori, gennemsnit_kvmpris, fill = bykategori)) +
+  geom_col(show.legend = TRUE) +
+  labs(
+    title = "Kvadratmeterpris efter bykategori",
+    x = "Bykategori",
+    y = "Kvadratmeterpris (kr.)"
+  )
+
+ggplot(plotdatamed, aes(bykategori, gennemsnit_kvmpris, fill = bykategori)) +
+  geom_col(show.legend = TRUE) +
+  labs(
+    title = "Kvadratmeterpris efter bykategori",
+    x = "Bykategori",
+    y = "Kvadratmeterpris (kr.)"
+  )
